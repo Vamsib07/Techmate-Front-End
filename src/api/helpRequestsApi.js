@@ -184,8 +184,9 @@ export const getUnviewedCustomRequestsCount = async () => {
 };
 
 // Fetch video credentials for a help request (Agora or Jitsi)
-export const fetchVideoCredentials = async (helpRequestId) => {
-  const res = await fetch(`${API_BASE_URL}/payments/video-credentials/${helpRequestId}`, {
+export const fetchVideoCredentials = async (helpRequestId, role) => {
+  const params = role ? `?role=${role}` : '';
+  const res = await fetch(`${API_BASE_URL}/payments/video-credentials/${helpRequestId}${params}`, {
     method: "GET",
   });
   return handleResponse(res);

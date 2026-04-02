@@ -44,12 +44,16 @@ export default function VideoCall() {
     enabled: !!sessionId,
   });
 
+  // Determine user type early (before query runs)
+  const helperEmail = localStorage.getItem("helper_email");
+  const detectedRole = helperEmail ? "helper" : "customer";
+
   // Fetch video credentials from backend
   const { data: credentials, isLoading: credentialsLoading, error: credsFetchError } = useQuery({
-    queryKey: ["videoCredentials", sessionId],
+    queryKey: ["videoCredentials", sessionId, detectedRole],
     queryFn: async () => {
       if (!sessionId) return null;
-      return await fetchVideoCredentials(sessionId);
+      return await fetchVideoCredentials(sessionId, detectedRole);
     },
     enabled: !!sessionId,
     retry: 1,
