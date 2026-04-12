@@ -656,7 +656,13 @@ export default function Inbox() {
           help_request_id: selectedConversation.help_request?.id,
         });
 
-        toast.success("Zoom meeting created and sent!");
+        // The creator joins as host via start_url; the other party joins
+        // as participant via the join_url we just sent in chat.
+        if (result.startUrl) {
+          window.open(result.startUrl, "_blank", "noopener,noreferrer");
+        }
+
+        toast.success("Zoom meeting created! Opening as host...");
       } catch (error) {
         console.error("Error creating Zoom meeting:", error);
         // If Zoom API fails, fall back to manual paste modal
@@ -908,11 +914,32 @@ export default function Inbox() {
   // While a proposal is pending OR explicitly closed, lock the chat input
   const isChatLocked = hasPendingProposal || isProposalClosed;
 
-  const handleJitsiLinkClick = (e, url) => {
+  const handleVideoCallLinkClick = (e, url) => {
     e.preventDefault();
     sessionStorage.setItem("techmate_video_call_active", "true");
 
-    const callWindow = window.open(url, "_blank");
+    // Open the video call in a popup window so it has a fixed viewport
+    // (controls stay visible, no app chrome/scroll), and so we can detect
+    // when the user ends the call by watching for the window to close.
+    const width = 1100;
+    const height = 720;
+    const left = window.screenX + Math.max(0, (window.outerWidth - width) / 2);
+    const top = window.screenY + Math.max(0, (window.outerHeight - height) / 2);
+    const features = `width=${width},height=${height},left=${left},top=${top},popup=yes,noopener=no,noreferrer=no,resizable=yes,scrollbars=no`;
+
+    // Append popup=1 so VideoCall page can skip the landing screen and
+    // behave as an embedded call experience.
+    let popupUrl = url;
+    try {
+      const parsed = new URL(url, window.location.origin);
+      parsed.searchParams.set("popup", "1");
+      popupUrl = parsed.toString();
+    } catch {
+      // If URL parsing fails, fall back to appending manually
+      popupUrl = url + (url.includes("?") ? "&" : "?") + "popup=1";
+    }
+
+    const callWindow = window.open(popupUrl, "techmate_video_call", features);
 
     if (callWindow) {
       if (videoCallPollRef.current) {
@@ -939,6 +966,11 @@ export default function Inbox() {
       if (part.match(urlRegex)) {
         const isCheckoutLink = part.includes("/PaymentCheckout");
         const isJitsiLink = part.includes("jitsi.riot.im");
+        // Agora calls (and any Jitsi fallback) go through our own /VideoCall page.
+        // Treat that as a video-call link too so it opens in a popup and triggers
+        // the post-call review flow when the user closes the window.
+        const isVideoCallPageLink = /\/VideoCall(\?|$)/i.test(part);
+        const isVideoCallLink = isJitsiLink || isVideoCallPageLink;
         const linkClass = isMe
           ? "text-white underline break-words hover:text-blue-100 font-medium"
           : "text-blue-600 underline break-words hover:text-blue-700 font-medium";
@@ -950,8 +982,8 @@ export default function Inbox() {
               if (isCheckoutLink) {
                 e.preventDefault();
                 window.location.href = part;
-              } else if (isJitsiLink) {
-                handleJitsiLinkClick(e, part);
+              } else if (isVideoCallLink) {
+                handleVideoCallLinkClick(e, part);
               }
             }}
             target={isCheckoutLink ? "_self" : "_blank"}

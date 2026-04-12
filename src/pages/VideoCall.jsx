@@ -24,7 +24,10 @@ export default function VideoCall() {
   const navigate = useNavigate();
   const [userType, setUserType] = useState(null);
   const [displayName, setDisplayName] = useState("User");
-  const [useEmbedded, setUseEmbedded] = useState(false);
+  // If opened in a popup, skip the landing screen and go straight into the call.
+  const [useEmbedded, setUseEmbedded] = useState(
+    new URLSearchParams(window.location.search).get("popup") === "1"
+  );
   const [videoCredentials, setVideoCredentials] = useState(null);
   const [credentialsError, setCredentialsError] = useState(null);
 
@@ -33,6 +36,9 @@ export default function VideoCall() {
   const sessionId = urlParams.get("id") || urlParams.get("session");
   const providerOverride = urlParams.get("provider");
   const channelOverride = urlParams.get("channel");
+  // When opened in a popup from Inbox/HelperMessages, skip the landing screen
+  // and close the window on call end so the parent can show the review modal.
+  const isPopup = urlParams.get("popup") === "1";
 
   // Fetch session details
   const { data: session, isLoading: sessionLoading } = useQuery({
@@ -96,6 +102,17 @@ export default function VideoCall() {
   }, [sessionId, navigate]);
 
   const handleCallEnd = () => {
+    // If the call was opened in a popup window, close it so the parent
+    // (Inbox/HelperMessages) can detect the close and show the review modal.
+    if (isPopup) {
+      try {
+        window.close();
+      } catch (err) {
+        console.warn("Failed to close popup window:", err);
+      }
+      return;
+    }
+
     if (userType === "helper") {
       navigate(createPageUrl("HelperDashboard"));
     } else {

@@ -514,7 +514,11 @@ export default function HelperSignup() {
   };
 
   const handleNext = () => {
-    if (!validateCurrentStep()) return;
+    if (!validateCurrentStep()) {
+      // Scroll to top so the validation error message is visible
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
 
     if (step < totalSteps) {
       setStep(step + 1);
@@ -657,6 +661,8 @@ export default function HelperSignup() {
         setError(errorMessage);
       }
       setIsSubmitting(false);
+      // Scroll to top so the error message is visible
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
   };
 
@@ -692,7 +698,7 @@ export default function HelperSignup() {
                 Step {currentStepIndex + 1} of {totalSteps}
               </span>
               <span className="text-lg font-medium text-blue-600">
-                {Math.round(progress)}% complete
+                {currentStep.title}
               </span>
             </div>
             <div className="h-4 bg-gray-200 rounded-full overflow-hidden shadow-inner">
@@ -1431,10 +1437,15 @@ export default function HelperSignup() {
                   <div className="flex items-center gap-3">
                     <span className="text-3xl font-bold text-gray-600">$</span>
                     <Input
-                      type="number"
-                      min="1"
-                      value={formData.rate_30_minutes ?? ""}
-                      onChange={(e) => setFormData((prev) => ({ ...prev, rate_30_minutes: Number(e.target.value) }))}
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      value={formData.rate_30_minutes ? String(formData.rate_30_minutes) : ""}
+                      onChange={(e) => {
+                        const digitsOnly = e.target.value.replace(/\D/g, "");
+                        const stripped = digitsOnly.replace(/^0+/, "");
+                        setFormData((prev) => ({ ...prev, rate_30_minutes: stripped === "" ? 0 : Number(stripped) }));
+                      }}
                       placeholder="15"
                       className="flex-1 py-5 px-6 text-2xl rounded-2xl border-2 border-gray-300 focus:border-blue-500"
                     />
@@ -1448,14 +1459,20 @@ export default function HelperSignup() {
                   <div className="flex items-center gap-3">
                     <span className="text-3xl font-bold text-gray-600">$</span>
                     <Input
-                      type="number"
-                      min="1"
-                      value={formData.rate_60_minutes ?? ""}
-                      onChange={(e) => setFormData((prev) => ({
-                        ...prev,
-                        rate_60_minutes: Number(e.target.value),
-                        hourly_rate: prev.hourly_rate ?? Number(e.target.value),
-                      }))}
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      value={formData.rate_60_minutes ? String(formData.rate_60_minutes) : ""}
+                      onChange={(e) => {
+                        const digitsOnly = e.target.value.replace(/\D/g, "");
+                        const stripped = digitsOnly.replace(/^0+/, "");
+                        const num = stripped === "" ? 0 : Number(stripped);
+                        setFormData((prev) => ({
+                          ...prev,
+                          rate_60_minutes: num,
+                          hourly_rate: prev.hourly_rate ?? num,
+                        }));
+                      }}
                       placeholder="25"
                       className="flex-1 py-5 px-6 text-2xl rounded-2xl border-2 border-gray-300 focus:border-blue-500"
                     />

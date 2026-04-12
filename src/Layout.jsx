@@ -6,7 +6,7 @@ import { getUserIdentifierFromStorage } from "@/utils";
 
 export default function Layout({ children, currentPageName }) {
   // const fullScreenPages = ["Session", "Inbox"];
-  const fullScreenPages = ["Session"];
+  const fullScreenPages = ["Session", "VideoCall"];
   const { isAuthenticated, role } = useAuth();
 
   const localRole =

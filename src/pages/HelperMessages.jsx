@@ -91,7 +91,6 @@ export default function HelperMessages() {
   const [isNegotiating, setIsNegotiating] = useState(false);
   const [showDealsListModal, setShowDealsListModal] = useState(false);
   const [dealsBetween, setDealsBetween] = useState([]);
-  const [expandedMessages, setExpandedMessages] = useState(new Set());
   const imageInputRef = useRef(null);
   const fileInputRef = useRef(null);
   const [isUploading, setIsUploading] = useState(false);
@@ -464,7 +463,13 @@ export default function HelperMessages() {
           help_request_id: selectedConversation.help_request?.id,
         });
 
-        toast.success("Zoom meeting created and sent!");
+        // The creator joins as host via start_url; the other party joins
+        // as participant via the join_url we just sent in chat.
+        if (result.startUrl) {
+          window.open(result.startUrl, "_blank", "noopener,noreferrer");
+        }
+
+        toast.success("Zoom meeting created! Opening as host...");
       } catch (error) {
         console.error("Error creating Zoom meeting:", error);
         // If Zoom API fails, fall back to manual paste modal
@@ -929,82 +934,6 @@ export default function HelperMessages() {
       }
       return <span key={`text-${idx}`}>{part}</span>;
     });
-  };
-
-  // Render truncated text with "see more" functionality
-  const renderTruncatedText = (text, messageId, isHelper = false) => {
-    if (!text) return null;
-    
-    const MAX_LENGTH = 100;
-    const isExpanded = expandedMessages.has(messageId);
-    const isLong = text.length > MAX_LENGTH;
-    
-    if (!isLong) {
-      return renderMessageText(text, isHelper);
-    }
-
-    const toggleExpand = (e) => {
-      e.preventDefault();
-      setExpandedMessages((prev) => {
-        const next = new Set(prev);
-        if (next.has(messageId)) {
-          next.delete(messageId);
-        } else {
-          next.add(messageId);
-        }
-        return next;
-      });
-    };
-
-    const linkClass = isHelper
-      ? "text-blue-200 underline hover:text-white cursor-pointer"
-      : "text-blue-600 underline hover:text-blue-700 cursor-pointer";
-
-    if (isExpanded) {
-      // When expanded, show first 100 chars on first line, then wrap the rest
-      const firstPart = text.substring(0, MAX_LENGTH);
-      const restPart = text.substring(MAX_LENGTH);
-      
-      return (
-        <>
-          <span className="break-words">
-            {renderMessageText(firstPart, isHelper)}
-          </span>
-          {restPart && (
-            <>
-              <br />
-              <span className="break-words">
-                {renderMessageText(restPart, isHelper)}
-              </span>
-            </>
-          )}
-          <br />
-          <button
-            onClick={toggleExpand}
-            className={`${linkClass} text-xs mt-1`}
-          >
-            see less
-          </button>
-        </>
-      );
-    } else {
-      // When collapsed, show first 100 chars + "... see more"
-      const truncated = text.substring(0, MAX_LENGTH);
-      return (
-        <>
-          <span className="break-words">
-            {renderMessageText(truncated, isHelper)}
-          </span>
-          <span className="opacity-80">...</span>
-          <button
-            onClick={toggleExpand}
-            className={`${linkClass} text-xs ml-1`}
-          >
-            see more
-          </button>
-        </>
-      );
-    }
   };
 
   const loadDealsBetween = async () => {
@@ -1601,10 +1530,9 @@ export default function HelperMessages() {
                                   {/* Proposal message (sent from helper) */}
                                   {isProposal ? (
                                     <div className="space-y-2">
-                                      <div className="text-sm leading-relaxed whitespace-pre-wrap break-words">
-                                        {renderTruncatedText(
+                                      <div className="text-sm leading-relaxed whitespace-pre-wrap break-all">
+                                        {renderMessageText(
                                           systemData.text,
-                                          msg.id,
                                           isHelper,
                                         )}
                                       </div>
@@ -1903,10 +1831,9 @@ export default function HelperMessages() {
                                     </>
                                   ) : (
                                     <>
-                                      <div className="text-sm leading-relaxed whitespace-pre-wrap break-words">
-                                        {renderTruncatedText(
+                                      <div className="text-sm leading-relaxed whitespace-pre-wrap break-all">
+                                        {renderMessageText(
                                           msg.message,
-                                          msg.id,
                                           isHelper,
                                         )}
                                       </div>

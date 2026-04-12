@@ -157,35 +157,75 @@ export default function AgoraVideoCall({
 
     initializeAgora();
 
+    // If the user closes the tab/popup without clicking hang-up, make sure
+    // we still release the camera/mic.
+    const handleBeforeUnload = () => {
+      // Synchronous best-effort release — stop/close tracks without awaiting
+      // anything so the browser actually runs this before unload.
+      try { localAudioTrackRef.current?.stop(); } catch {}
+      try { localAudioTrackRef.current?.close(); } catch {}
+      try { localVideoTrackRef.current?.stop(); } catch {}
+      try { localVideoTrackRef.current?.close(); } catch {}
+      try { screenTrackRef.current?.stop(); } catch {}
+      try { screenTrackRef.current?.close(); } catch {}
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    window.addEventListener("pagehide", handleBeforeUnload);
+
     // Cleanup
     return () => {
       mounted = false;
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+      window.removeEventListener("pagehide", handleBeforeUnload);
       cleanup();
     };
   }, [appId, channelName, token, uid]);
 
   const cleanup = async () => {
     try {
-      // Stop and close local tracks
+      // Unpublish local tracks first so other participants see us leave,
+      // then stop + close so the OS releases the camera/mic hardware.
+      const tracksToUnpublish = [
+        localAudioTrackRef.current,
+        localVideoTrackRef.current,
+        screenTrackRef.current,
+      ].filter(Boolean);
+
+      if (clientRef.current && tracksToUnpublish.length > 0) {
+        try {
+          await clientRef.current.unpublish(tracksToUnpublish);
+        } catch (unpubErr) {
+          console.warn("Unpublish during cleanup failed:", unpubErr);
+        }
+      }
+
+      // Stop and close local tracks (releases camera/mic hardware)
       if (localAudioTrackRef.current) {
-        localAudioTrackRef.current.stop();
-        localAudioTrackRef.current.close();
+        try { localAudioTrackRef.current.setEnabled(false); } catch {}
+        try { localAudioTrackRef.current.stop(); } catch {}
+        try { localAudioTrackRef.current.close(); } catch {}
         localAudioTrackRef.current = null;
       }
       if (localVideoTrackRef.current) {
-        localVideoTrackRef.current.stop();
-        localVideoTrackRef.current.close();
+        try { localVideoTrackRef.current.setEnabled(false); } catch {}
+        try { localVideoTrackRef.current.stop(); } catch {}
+        try { localVideoTrackRef.current.close(); } catch {}
         localVideoTrackRef.current = null;
       }
       if (screenTrackRef.current) {
-        screenTrackRef.current.stop();
-        screenTrackRef.current.close();
+        try { screenTrackRef.current.stop(); } catch {}
+        try { screenTrackRef.current.close(); } catch {}
         screenTrackRef.current = null;
       }
 
       // Leave channel
       if (clientRef.current) {
-        await clientRef.current.leave();
+        try {
+          await clientRef.current.leave();
+        } catch (leaveErr) {
+          console.warn("Leave channel during cleanup failed:", leaveErr);
+        }
+        clientRef.current.removeAllListeners?.();
         clientRef.current = null;
       }
     } catch (err) {

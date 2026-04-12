@@ -15,6 +15,7 @@ export default function HelperLogin() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [error, setError] = useState('');
+  const [unverifiedIdentifier, setUnverifiedIdentifier] = useState(null);
   const HELPER_GOOGLE_PREFILL = "helper_google_prefill";
   const handleExistingHelperLogin = async (resp) => {
     sessionStorage.removeItem(HELPER_GOOGLE_PREFILL);
@@ -112,6 +113,7 @@ export default function HelperLogin() {
     e.preventDefault();
     setError('');
     setGoogleError('');
+    setUnverifiedIdentifier(null);
     setIsLoggingIn(true);
 
     try {
@@ -169,12 +171,12 @@ export default function HelperLogin() {
       }
       // Check if this is an unverified account error
       if (err?.isUnverified) {
-        const helperIdentifier = err?.identifier || identifier; // Use error identifier or fallback to login identifier
-        toast.info("An OTP has been sent to your email/phone. Please verify your account to continue.");
-        setTimeout(() => {
-          const verifyUrl = `${createPageUrl("VerifyAccount")}?identifier=${encodeURIComponent(helperIdentifier)}&role=helper`;
-          window.location.href = verifyUrl;
-        }, 1000);
+        const helperIdentifier = err?.identifier || identifier;
+        setError(
+          "Your account is not verified yet. Please check your email/phone for the verification code and verify your account before logging in."
+        );
+        setUnverifiedIdentifier(helperIdentifier);
+        setIsLoggingIn(false);
         return;
       }
       const msg = err?.message || "Invalid credentials. Please try again.";
@@ -221,7 +223,15 @@ export default function HelperLogin() {
 
           {combinedError && (
             <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm">
-              {combinedError}
+              <p>{combinedError}</p>
+              {unverifiedIdentifier && (
+                <Link
+                  to={`${createPageUrl("VerifyAccount")}?identifier=${encodeURIComponent(unverifiedIdentifier)}&role=helper`}
+                  className="mt-3 inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg transition-colors"
+                >
+                  Verify Account
+                </Link>
+              )}
             </div>
           )}
 

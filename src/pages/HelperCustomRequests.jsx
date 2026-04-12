@@ -287,9 +287,29 @@ export default function HelperCustomRequests() {
       }, 300);
     } catch (error) {
       console.error("Error sending proposal:", error);
-      toast.error(
-        error.message || "Failed to send proposal. Please try again.",
-      );
+
+      // Detect auth failures (token missing/expired) and send the user to log
+      // back in. The backend returns 401 for missing tokens and 403 for
+      // invalid/expired ones, so handle both.
+      const status = error?.response?.status || error?.status;
+      const backendMessage =
+        error?.response?.data?.message || error?.message;
+
+      if (status === 401 || status === 403) {
+        toast.error("Your session has expired. Please log in again.");
+        setIsStartingConversation(null);
+        setShowProposalDialog(false);
+        // Clear stale credentials and redirect to helper login
+        localStorage.removeItem("token");
+        localStorage.removeItem("helper_email");
+        localStorage.removeItem("role");
+        setTimeout(() => {
+          navigate(createPageUrl("HelperLogin"));
+        }, 800);
+        return;
+      }
+
+      toast.error(backendMessage || "Failed to send proposal. Please try again.");
       setIsStartingConversation(null);
     }
   };
