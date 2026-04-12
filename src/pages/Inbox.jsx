@@ -301,10 +301,24 @@ export default function Inbox() {
     }
   }, [selectedConversation, currentUser, refetchConversations]);
 
-  // Auto-scroll to bottom when messages change
+  // Auto-scroll to bottom when messages change.
+  // Use "instant" right after loading finishes so the user lands at the
+  // latest message immediately; use "smooth" for new messages added later.
+  const wasLoadingRef = useRef(false);
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+    if (isLoadingMessages) {
+      wasLoadingRef.current = true;
+      return;
+    }
+    if (wasLoadingRef.current) {
+      wasLoadingRef.current = false;
+      setTimeout(() => {
+        messagesEndRef.current?.scrollIntoView({ behavior: "instant" });
+      }, 50);
+    } else {
+      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [messages, isLoadingMessages]);
 
   // Detect when user returns from a Jitsi video call tab
   useEffect(() => {

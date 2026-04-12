@@ -343,10 +343,27 @@ export default function HelperMessages() {
     }
   }, [selectedConversation, currentUser, refetchConversations]);
 
-  // Auto-scroll to bottom when messages change
+  // Auto-scroll to bottom when messages change.
+  // Use "instant" right after loading finishes so the user lands at the
+  // latest message immediately; use "smooth" for new messages added later.
+  const wasLoadingRef = useRef(false);
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+    if (isLoadingMessages) {
+      wasLoadingRef.current = true;
+      return;
+    }
+    // Just finished loading → jump instantly; also wait a tick so the
+    // ScrollArea has rendered the full message list.
+    if (wasLoadingRef.current) {
+      wasLoadingRef.current = false;
+      setTimeout(() => {
+        messagesEndRef.current?.scrollIntoView({ behavior: "instant" });
+      }, 50);
+    } else {
+      // New message added while already viewing → smooth scroll
+      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [messages, isLoadingMessages]);
 
   const handleSendMessage = () => {
     if (!message.trim() || !selectedConversation || !currentUser || !socket)
